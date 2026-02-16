@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "synfin"
+version = "0.1.0"
+description = "Financial Time-Series Simulator"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Vito Ciciretti"}]
+
+dependencies = [
+    "numpy>=1.24,<2.1",
+    "numba>=0.59",
+    "scipy>=1.11",
+    "pandas>=2.0",
+    "plotly>=5.15",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov",
+    "mypy",
+    "ruff",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v --tb=short"
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_return_any = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
