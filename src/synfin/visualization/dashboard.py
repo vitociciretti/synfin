@@ -31,7 +31,7 @@ try:
     from synfin.validation.report import ValidationReport as _VR
 
     _HAS_VALIDATION_REPORT = True
-except Exception:  # pragma: no cover
+except ImportError:  # pragma: no cover
     _VR = None
     _HAS_VALIDATION_REPORT = False
 
@@ -288,7 +288,7 @@ def _config_subtitle(config: Any) -> str:
             parts.append(f"{config.regime.n_regimes} regimes")
         if hasattr(config, "jump") and config.jump.enabled:
             parts.append(str(config.jump.jump_type.name))
-    except Exception:
+    except (AttributeError, TypeError):
         pass
     return " | ".join(parts) if parts else ""
 
@@ -473,7 +473,7 @@ class Dashboard:
             ) or [
                 f"Asset {i}" for i in range(portfolio_result.n_assets)
             ]
-        except Exception:
+        except (AttributeError, IndexError, TypeError):
             asset_names = [
                 f"Asset {i}" for i in range(portfolio_result.n_assets)
             ]
@@ -594,7 +594,7 @@ class Dashboard:
             if len(asset_names) > 5:
                 names_str += ", ..."
             subtitle = f"{n_str} ({names_str})"
-        except Exception:
+        except (AttributeError, IndexError, TypeError):
             subtitle = n_str
 
         doc = _build_html("SynFin Portfolio Dashboard", subtitle, tabs)

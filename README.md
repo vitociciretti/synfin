@@ -13,7 +13,8 @@ A modular Monte Carlo simulator for generating realistic synthetic financial tim
 - **Eigenvalue-based correlation shocks** (Marchenko-Pastur signal detection)
 - **Automatic correlation matrix sanitization** (Higham nearest-PSD projection)
 - **5-level validation pipeline** with configurable thresholds
-- **Numba-accelerated kernels** for GARCH, copula, and regime simulation
+- **Calibration module** — fit model parameters from historical data (multi-start GARCH QML, Hamilton filter regime detection, Hessian-based confidence intervals)
+- **Numba-accelerated kernels** for GARCH, copula, regime simulation, and calibration
 - **Interactive Plotly dashboards**
 
 ## Installation
@@ -56,6 +57,30 @@ from synfin.visualization.dashboard import Dashboard
 Dashboard.univariate_dashboard(result, report=report)
 ```
 
+## Calibration from data
+
+```python
+from synfin import Calibrator
+
+# Fit all parameters from historical returns
+calibrator = Calibrator(returns)
+result = calibrator.fit_univariate()
+
+# Hessian-based 95% confidence intervals
+for param, se in result.diagnostics["garch_param_std_errors"].items():
+    fitted = getattr(result.config.volatility, param)
+    print(f"{param}: {fitted:.5f} +/- {1.96*se:.5f}")
+
+# Regime detection via Hamilton filter
+from synfin.calibration import calibrate_regime
+regime_fit = calibrate_regime(returns, n_regimes=2)
+print(regime_fit.regime_volatilities)  # [calm_vol, stressed_vol]
+
+# Round-trip: simulate with calibrated config
+engine = UnivariateEngine(result.config)
+sim = engine.simulate(seed=42)
+```
+
 ## Multi-asset example
 
 ```python
@@ -90,12 +115,13 @@ src/synfin/
   types.py               # Enums (VolatilityType, CopulaType, ...)
   components/            # Innovation, volatility, jump, mean, regime
   core/                  # UnivariateEngine, PortfolioEngine, Result
+  calibration/           # GARCH QML, innovation MLE, Hamilton filter
   multivariate/          # Copula, correlation, factor model, shocks
   validation/            # 5-level validation pipeline
   visualization/         # Plotly dashboards
   _numerics/             # Numba-accelerated kernels
 tests/                   # pytest suite
-examples/                # quickstart.py, full_demo.py
+examples/                # quickstart.py, full_demo.py, synfin_playground.ipynb
 docs/                    # LaTeX technical documentation + PDF
 ```
 

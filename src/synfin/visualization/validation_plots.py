@@ -16,7 +16,7 @@ class ValidationPlotter:
     @staticmethod
     def scorecard(report) -> go.Figure:
         """Visual scorecard: green/yellow/red per test."""
-        from synfin.types import TestResult
+        from synfin.types import CheckResult
 
         all_results = (
             report.level1_results + report.level2_results
@@ -31,11 +31,11 @@ class ValidationPlotter:
         names = [r.name for r in all_results]
         colors = []
         for r in all_results:
-            if r.result == TestResult.PASS:
+            if r.result == CheckResult.PASS:
                 colors.append("green")
-            elif r.result == TestResult.WARN:
+            elif r.result == CheckResult.WARN:
                 colors.append("orange")
-            elif r.result == TestResult.FAIL:
+            elif r.result == CheckResult.FAIL:
                 colors.append("red")
             else:
                 colors.append("gray")

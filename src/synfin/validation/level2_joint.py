@@ -12,7 +12,7 @@ from typing import List
 import numpy as np
 
 from synfin.config import ValidationConfig
-from synfin.types import TestResult, ValidationLevel
+from synfin.types import CheckResult, ValidationLevel
 from synfin.core.result import PortfolioResult
 from synfin.multivariate.correlation import CorrelationMatrix
 from synfin.validation.level1_marginal import ValidationResult
@@ -55,11 +55,11 @@ def test_eigenvalue_spectrum(
     n_signal = int(np.median(signal_counts))
 
     if n_signal == 0:
-        outcome = TestResult.FAIL
+        outcome = CheckResult.FAIL
     elif n_signal > N / 2:
-        outcome = TestResult.WARN
+        outcome = CheckResult.WARN
     else:
-        outcome = TestResult.PASS
+        outcome = CheckResult.PASS
 
     return ValidationResult(
         name="eigenvalue_spectrum",
@@ -108,9 +108,9 @@ def test_pairwise_correlation_distribution(
     mean_abs_corr = float(np.median(abs_corr_values))
 
     if corr_range_low <= mean_abs_corr <= corr_range_high:
-        outcome = TestResult.PASS
+        outcome = CheckResult.PASS
     else:
-        outcome = TestResult.FAIL
+        outcome = CheckResult.FAIL
 
     return ValidationResult(
         name="pairwise_correlation_distribution",
@@ -120,7 +120,7 @@ def test_pairwise_correlation_distribution(
         threshold=corr_range_low,
         detail=(
             f"Mean |correlation| = {mean_abs_corr:.4f} over "
-            f"{len(upper_vals)} pairs (PASS if in "
+            f"{N * (N - 1) // 2} pairs (PASS if in "
             f"[{corr_range_low}, {corr_range_high}])."
         ),
     )
@@ -168,14 +168,14 @@ def test_tail_dependence(
         return ValidationResult(
             name="tail_dependence",
             level=_LEVEL,
-            result=TestResult.SKIP,
+            result=CheckResult.SKIP,
             statistic=0.0,
             threshold=0.0,
             detail="Fewer than 2 assets; tail dependence test skipped.",
         )
 
     median_chi = float(np.median(chi_values))
-    outcome = TestResult.PASS if median_chi > 0.0 else TestResult.FAIL
+    outcome = CheckResult.PASS if median_chi > 0.0 else CheckResult.FAIL
 
     return ValidationResult(
         name="tail_dependence",

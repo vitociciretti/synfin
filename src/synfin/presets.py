@@ -6,8 +6,6 @@ Each preset returns a fully-configured ``UnivariateConfig`` or
 
 from __future__ import annotations
 
-import warnings
-
 import numpy as np
 
 from synfin.config import (
@@ -24,21 +22,6 @@ from synfin.config import (
 )
 from synfin.multivariate.correlation import CorrelationMatrix
 from synfin.types import CopulaType, InnovationType, VolatilityType
-
-
-# ── Helpers ───────────────────────────────────────────────────────────────
-
-def _sanitize_corr(R: np.ndarray) -> np.ndarray:
-    """Validate and repair a correlation matrix if necessary."""
-    report = CorrelationMatrix.validate_correlation_matrix(R)
-    if not report["positive_semidefinite"] or not report["unit_diagonal"]:
-        warnings.warn(
-            "Correlation matrix is not valid PSD with unit diagonal — "
-            "projecting to nearest valid correlation matrix.",
-            stacklevel=3,
-        )
-        R = CorrelationMatrix.nearest_psd(R)
-    return R
 
 
 # ── Univariate presets ────────────────────────────────────────────────────
@@ -242,7 +225,7 @@ def multi_asset(
     rho = 0.4
     corr = np.full((n_assets, n_assets), rho)
     np.fill_diagonal(corr, 1.0)
-    corr = _sanitize_corr(corr)
+    corr = CorrelationMatrix.sanitize(corr)
 
     return PortfolioConfig(
         asset_names=names,
@@ -306,7 +289,7 @@ def stressed_portfolio(
     rho = 0.6
     corr = np.full((n_assets, n_assets), rho)
     np.fill_diagonal(corr, 1.0)
-    corr = _sanitize_corr(corr)
+    corr = CorrelationMatrix.sanitize(corr)
 
     return PortfolioConfig(
         asset_names=base.asset_names,

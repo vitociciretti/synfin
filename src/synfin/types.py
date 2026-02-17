@@ -54,8 +54,12 @@ class ValidationLevel(Enum):
     DISCRIMINATIVE = 5
 
 
-class TestResult(Enum):
+class CheckResult(Enum):
     PASS = auto()
     FAIL = auto()
     WARN = auto()
     SKIP = auto()
+
+
+# Backward compatibility alias
+TestResult = CheckResult

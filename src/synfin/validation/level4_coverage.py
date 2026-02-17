@@ -12,7 +12,7 @@ import numpy as np
 from scipy import stats as sp_stats
 
 from synfin.config import ValidationConfig
-from synfin.types import TestResult, ValidationLevel
+from synfin.types import CheckResult, ValidationLevel
 from synfin.core.result import UnivariateResult
 from synfin.validation.level1_marginal import ValidationResult
 
@@ -43,7 +43,7 @@ def test_multi_epoch_stability(
         return ValidationResult(
             name="multi_epoch_stability",
             level=_LEVEL,
-            result=TestResult.SKIP,
+            result=CheckResult.SKIP,
             statistic=0.0,
             threshold=0.5,
             detail="Series too short to split into 5 epochs.",
@@ -67,11 +67,11 @@ def test_multi_epoch_stability(
     max_cv = max(cv_kurt, cv_vol)
 
     if max_cv < 0.5:
-        outcome = TestResult.PASS
+        outcome = CheckResult.PASS
     elif max_cv < 1.0:
-        outcome = TestResult.WARN
+        outcome = CheckResult.WARN
     else:
-        outcome = TestResult.FAIL
+        outcome = CheckResult.FAIL
 
     return ValidationResult(
         name="multi_epoch_stability",
@@ -121,11 +121,11 @@ def test_moment_coverage(
     stat = float(min(iqrs))
 
     if n_nondegen >= 3:
-        outcome = TestResult.PASS
+        outcome = CheckResult.PASS
     elif n_nondegen >= 2:
-        outcome = TestResult.WARN
+        outcome = CheckResult.WARN
     else:
-        outcome = TestResult.FAIL
+        outcome = CheckResult.FAIL
 
     return ValidationResult(
         name="moment_coverage",

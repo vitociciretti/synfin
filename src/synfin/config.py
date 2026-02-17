@@ -6,7 +6,7 @@ the engine bypasses the component entirely.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Optional
 
 import numpy as np
@@ -280,6 +280,32 @@ class UnivariateConfig:
     seed: Optional[int] = None
     dt: float = 1.0 / 252        # time step in years
 
+    def with_overrides(self, **kwargs: object) -> UnivariateConfig:
+        """Create a new config with selected fields overridden.
+
+        Accepts top-level fields directly.  For nested frozen configs
+        (e.g. ``volatility``, ``innovation``), pass a **dict** of the
+        sub-fields to update — the existing sub-config is merged with
+        the dict to produce a new one.
+
+        Examples
+        --------
+        >>> cfg.with_overrides(n_paths=500)
+        >>> cfg.with_overrides(volatility={"alpha": 0.08, "beta": 0.88})
+        >>> cfg.with_overrides(
+        ...     n_steps=5040,
+        ...     innovation={"nu": 4.0, "lam": -0.15},
+        ... )
+        """
+        updates: dict = {}
+        for key, value in kwargs.items():
+            if isinstance(value, dict):
+                current = getattr(self, key)
+                updates[key] = replace(current, **value)
+            else:
+                updates[key] = value
+        return replace(self, **updates)
+
 
 @dataclass(frozen=True)
 class PortfolioConfig:
@@ -309,6 +335,21 @@ class PortfolioConfig:
     seed: Optional[int] = None
     dt: float = 1.0 / 252
 
+    def with_overrides(self, **kwargs: object) -> PortfolioConfig:
+        """Create a new config with selected fields overridden.
+
+        Same semantics as :meth:`UnivariateConfig.with_overrides` —
+        pass a **dict** to merge into a nested frozen sub-config.
+        """
+        updates: dict = {}
+        for key, value in kwargs.items():
+            if isinstance(value, dict):
+                current = getattr(self, key)
+                updates[key] = replace(current, **value)
+            else:
+                updates[key] = value
+        return replace(self, **updates)
+
 
 # ── Validation config ────────────────────────────────────────────────────
 @dataclass(frozen=True)
@@ -337,7 +378,7 @@ class ValidationConfig:
 
     # Level 3 – Dynamic realism
     vol_of_vol_window: int = 21
-    drawdown_range: tuple[float, float] = (-0.60, -0.05)
+    drawdown_range: tuple[float, float] | None = None  # None = auto-scale with n_steps
 
     # Level 5 – Discriminative power
     momentum_lookback: int = 21

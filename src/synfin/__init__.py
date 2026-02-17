@@ -21,7 +21,21 @@ from synfin.config import (
     VolatilityConfig,
 )
 from synfin.core.engine import UnivariateEngine
+from synfin.core.portfolio_engine import PortfolioEngine
 from synfin.core.result import PortfolioResult, UnivariateResult
+from synfin.validation.report import ValidationPipeline, ValidationReport
+from synfin.visualization.dashboard import Dashboard
+from synfin.presets import (
+    gaussian_baseline,
+    equity_calm,
+    equity_crisis,
+    regime_switching,
+    multi_asset,
+    stressed_portfolio,
+    default_validation,
+    full_validation,
+)
+from synfin.calibration import Calibrator, CalibrationResult
 
 __all__ = [
     # Config
@@ -37,8 +51,25 @@ __all__ = [
     "CommonJumpConfig",
     "FactorModelConfig",
     "ValidationConfig",
-    # Engine & results
+    # Engines & results
     "UnivariateEngine",
+    "PortfolioEngine",
     "UnivariateResult",
     "PortfolioResult",
+    # Validation & visualization
+    "ValidationPipeline",
+    "ValidationReport",
+    "Dashboard",
+    # Presets
+    "gaussian_baseline",
+    "equity_calm",
+    "equity_crisis",
+    "regime_switching",
+    "multi_asset",
+    "stressed_portfolio",
+    "default_validation",
+    "full_validation",
+    # Calibration
+    "Calibrator",
+    "CalibrationResult",
 ]

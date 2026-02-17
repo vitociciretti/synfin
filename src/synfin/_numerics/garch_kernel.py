@@ -159,3 +159,55 @@ def gjr_garch_transition_loop(
 
             if sigma2[t, p] < 1e-20:
                 sigma2[t, p] = 1e-20
+
+
+@njit(cache=True)
+def gjr_garch_filter_1d(
+    returns: np.ndarray,
+    omega: float,
+    alpha: float,
+    beta: float,
+    gamma: float,
+    sigma2_0: float,
+) -> tuple:
+    """Single-path GJR-GARCH(1,1) filter for calibration.
+
+    Unlike ``gjr_garch_loop`` (which takes standardised innovations), this
+    filter operates on **observed returns** and infers the conditional
+    variance — the standard calibration formulation.
+
+    Parameters
+    ----------
+    returns : ndarray, shape (T,)
+        Observed log-return series.
+    omega, alpha, beta, gamma : float
+        GARCH parameters.
+    sigma2_0 : float
+        Initial conditional variance.
+
+    Returns
+    -------
+    sigma2 : ndarray, shape (T,)
+    z : ndarray, shape (T,)
+        Standardised residuals ``returns / sqrt(sigma2)``.
+    """
+    T = returns.shape[0]
+    sigma2 = np.empty(T, dtype=np.float64)
+    z = np.empty(T, dtype=np.float64)
+
+    sigma2[0] = sigma2_0
+    z[0] = returns[0] / np.sqrt(sigma2_0)
+
+    for t in range(1, T):
+        z_prev = z[t - 1]
+        lev = gamma if z_prev < 0.0 else 0.0
+        sigma2[t] = (
+            omega
+            + (alpha + lev) * returns[t - 1] * returns[t - 1]
+            + beta * sigma2[t - 1]
+        )
+        if sigma2[t] < 1e-20:
+            sigma2[t] = 1e-20
+        z[t] = returns[t] / np.sqrt(sigma2[t])
+
+    return sigma2, z

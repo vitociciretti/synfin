@@ -336,16 +336,16 @@ class TestPortfolioEngine:
 # Correlation matrix sanitization tests
 # ===========================================================================
 class TestSanitizeCorr:
-    """Test that _sanitize_corr repairs broken matrices."""
+    """Test that CorrelationMatrix.sanitize repairs broken matrices."""
 
     def test_valid_matrix_unchanged(self):
-        from synfin.core.portfolio_engine import _sanitize_corr
+        from synfin.multivariate.correlation import CorrelationMatrix
         R = np.eye(3)
-        result = _sanitize_corr(R)
+        result = CorrelationMatrix.sanitize(R)
         np.testing.assert_array_equal(result, R)
 
     def test_non_psd_repaired(self):
-        from synfin.core.portfolio_engine import _sanitize_corr
+        from synfin.multivariate.correlation import CorrelationMatrix
         R = np.eye(3)
         R[0, 1] = 1.5
         R[1, 0] = 1.5
@@ -354,7 +354,7 @@ class TestSanitizeCorr:
         import warnings
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            fixed = _sanitize_corr(R)
+            fixed = CorrelationMatrix.sanitize(R)
 
         eigvals = np.linalg.eigvalsh(fixed)
         assert eigvals.min() >= -1e-10

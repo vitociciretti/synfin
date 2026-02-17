@@ -1,5 +1,5 @@
 from __future__ import annotations
-import warnings
+
 import numpy as np
 from scipy import stats
 from synfin.config import PortfolioConfig
@@ -15,26 +15,13 @@ from synfin.components.regimes import create_regime
 from synfin.types import Float3D
 
 
-def _sanitize_corr(R: np.ndarray) -> np.ndarray:
-    """Validate and repair a correlation matrix if necessary."""
-    report = CorrelationMatrix.validate_correlation_matrix(R)
-    if not report["positive_semidefinite"] or not report["unit_diagonal"]:
-        warnings.warn(
-            "Correlation matrix is not valid PSD with unit diagonal — "
-            "projecting to nearest valid correlation matrix.",
-            stacklevel=2,
-        )
-        R = CorrelationMatrix.nearest_psd(R)
-    return R
-
-
 class PortfolioEngine:
     def __init__(self, config: PortfolioConfig) -> None:
         self.config = config
         N = len(config.asset_configs)
         self._engines = [UnivariateEngine(c) for c in config.asset_configs]
         if config.correlation_matrix is not None:
-            self._R = _sanitize_corr(
+            self._R = CorrelationMatrix.sanitize(
                 np.array(config.correlation_matrix, dtype=np.float64)
             )
         else:
@@ -80,7 +67,7 @@ class PortfolioEngine:
         # 5. Run per-asset univariate engines with injected innovations
         asset_results = []
         for i in range(N):
-            sub_rng = np.random.default_rng(rng.integers(0, 2**63))
+            sub_rng = np.random.default_rng(int(rng.integers(0, 2**63)))
             result_i = self._engines[i].simulate_with_innovations(
                 innovations_list[i], sub_rng, shared_regime, shared_transition_weights
             )

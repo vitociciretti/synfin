@@ -7,6 +7,8 @@ and various matrix health diagnostics.
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 from synfin.types import Float1D
@@ -240,3 +242,30 @@ class CorrelationMatrix:
         if lmin <= 0.0:
             return float("inf")
         return float(lmax / lmin)
+
+    @staticmethod
+    def sanitize(R: np.ndarray) -> np.ndarray:
+        """Validate and repair a correlation matrix if necessary.
+
+        If the matrix is not PSD or lacks unit diagonal, it is projected
+        to the nearest valid correlation matrix via Higham's algorithm.
+
+        Parameters
+        ----------
+        R : ndarray, shape (N, N)
+            Candidate correlation matrix.
+
+        Returns
+        -------
+        ndarray, shape (N, N)
+            Valid PSD correlation matrix with unit diagonal.
+        """
+        report = CorrelationMatrix.validate_correlation_matrix(R)
+        if not report["positive_semidefinite"] or not report["unit_diagonal"]:
+            warnings.warn(
+                "Correlation matrix is not valid PSD with unit diagonal — "
+                "projecting to nearest valid correlation matrix.",
+                stacklevel=2,
+            )
+            R = CorrelationMatrix.nearest_psd(R)
+        return R

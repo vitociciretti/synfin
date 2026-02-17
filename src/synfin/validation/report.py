@@ -13,7 +13,7 @@ import pandas as pd
 
 from synfin.config import ValidationConfig
 from synfin.core.result import PortfolioResult, UnivariateResult
-from synfin.types import TestResult
+from synfin.types import CheckResult
 from synfin.validation.level1_marginal import ValidationResult, run_level1
 from synfin.validation.level2_joint import run_level2
 from synfin.validation.level3_dynamics import run_level3
@@ -47,10 +47,10 @@ class ValidationReport:
     @property
     def pass_rate(self) -> float:
         """Fraction of non-SKIP tests that passed."""
-        active = [r for r in self.all_results if r.result != TestResult.SKIP]
+        active = [r for r in self.all_results if r.result != CheckResult.SKIP]
         if not active:
             return 0.0
-        n_pass = sum(1 for r in active if r.result == TestResult.PASS)
+        n_pass = sum(1 for r in active if r.result == CheckResult.PASS)
         return n_pass / len(active)
 
     def summary(self) -> str:
@@ -77,10 +77,10 @@ class ValidationReport:
             lines.append(f"--- {level_names[level_num]} ---")
             for r in results:
                 icon = {
-                    TestResult.PASS: "[PASS]",
-                    TestResult.FAIL: "[FAIL]",
-                    TestResult.WARN: "[WARN]",
-                    TestResult.SKIP: "[SKIP]",
+                    CheckResult.PASS: "[PASS]",
+                    CheckResult.FAIL: "[FAIL]",
+                    CheckResult.WARN: "[WARN]",
+                    CheckResult.SKIP: "[SKIP]",
                 }[r.result]
                 lines.append(
                     f"  {icon} {r.name:35s}  "
@@ -88,11 +88,11 @@ class ValidationReport:
                 )
             lines.append("")
 
-        active = [r for r in self.all_results if r.result != TestResult.SKIP]
-        n_pass = sum(1 for r in active if r.result == TestResult.PASS)
-        n_warn = sum(1 for r in active if r.result == TestResult.WARN)
-        n_fail = sum(1 for r in active if r.result == TestResult.FAIL)
-        n_skip = sum(1 for r in self.all_results if r.result == TestResult.SKIP)
+        active = [r for r in self.all_results if r.result != CheckResult.SKIP]
+        n_pass = sum(1 for r in active if r.result == CheckResult.PASS)
+        n_warn = sum(1 for r in active if r.result == CheckResult.WARN)
+        n_fail = sum(1 for r in active if r.result == CheckResult.FAIL)
+        n_skip = sum(1 for r in self.all_results if r.result == CheckResult.SKIP)
 
         lines.append("-" * 60)
         lines.append(
@@ -162,8 +162,9 @@ class ValidationPipeline:
     ) -> ValidationReport:
         """Run all enabled levels on a portfolio result.
 
-        Level 1, 3-5 are run on the first asset's UnivariateResult.
-        Level 2 is run on the PortfolioResult.
+        Level 1, 3-5 are run on **every** asset's UnivariateResult
+        and the results are aggregated. Level 2 is run on the
+        PortfolioResult (joint tests).
 
         Parameters
         ----------
@@ -175,24 +176,26 @@ class ValidationPipeline:
         """
         cfg = self._config
         report = ValidationReport()
-
-        # Use first asset for univariate tests
-        first = portfolio_result.asset_results[0]
+        assets = portfolio_result.asset_results
 
         if cfg.level1_enabled:
-            report.level1_results = run_level1(first, cfg)
+            for asset in assets:
+                report.level1_results.extend(run_level1(asset, cfg))
 
         if cfg.level2_enabled:
             report.level2_results = run_level2(portfolio_result, cfg)
 
         if cfg.level3_enabled:
-            report.level3_results = run_level3(first, cfg)
+            for asset in assets:
+                report.level3_results.extend(run_level3(asset, cfg))
 
         if cfg.level4_enabled:
-            report.level4_results = run_level4(first, cfg)
+            for asset in assets:
+                report.level4_results.extend(run_level4(asset, cfg))
 
         if cfg.level5_enabled:
-            report.level5_results = run_level5(first, cfg)
+            for asset in assets:
+                report.level5_results.extend(run_level5(asset, cfg))
 
         return report
 

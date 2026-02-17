@@ -479,6 +479,201 @@ Tests of time-series dynamics:
 
 
 % ══════════════════════════════════════════════════════════════════════════
+\section{Calibration Module}\label{sec:calibration}
+% ══════════════════════════════════════════════════════════════════════════
+
+SynFin includes a calibration subpackage that fits model parameters from
+historical return data and returns the same frozen \texttt{Config} objects
+consumed by the simulation engines.  This enables round-trip workflows:
+simulate $\to$ calibrate $\to$ compare.
+
+\subsection{Pipeline Architecture}
+
+The univariate calibration pipeline follows a fixed order:
+\begin{equation}
+  \text{Mean (AR)} \;\to\; \text{GARCH} \;\to\; \text{Innovation} \;\to\; \text{Jumps}
+\end{equation}
+Each stage operates on the residuals from the previous stage, ensuring
+that downstream estimators see properly filtered data.
+
+\subsection{GJR-GARCH Quasi-Maximum Likelihood}\label{sec:cal-garch}
+
+We estimate $\bm\theta=(\omega,\alpha,\beta,\gamma)$ by maximising the
+Gaussian quasi-log-likelihood:
+\begin{equation}\label{eq:garch-qml}
+  \ell(\bm\theta) = -\frac{1}{2}\sum_{t=1}^{T}
+    \bigl[\log\sigma_t^2(\bm\theta) + z_t^2(\bm\theta)\bigr],
+\end{equation}
+where $z_t = r_t / \sigma_t$ are the standardised residuals and
+$\sigma_t^2$ follows the GJR recursion~\eqref{eq:gjr}.
+
+\subsubsection{Multi-Start Optimisation}
+
+To avoid local optima, we run L-BFGS-B from four diverse starting
+points covering different GARCH regimes:
+\begin{enumerate}[nosep]
+  \item High persistence (typical equity): $\alpha=0.05$, $\beta=0.90$;
+  \item Moderate persistence: $\alpha=0.08$, $\beta=0.85$;
+  \item Low persistence / high reactivity: $\alpha=0.15$, $\beta=0.70$;
+  \item Strong leverage: $\alpha=0.03$, $\beta=0.92$, $\gamma=0.10$.
+\end{enumerate}
+Each start uses $\omega \propto \hat\sigma^2_{\text{sample}}$ scaled
+appropriately.  The fit with the highest log-likelihood is selected.
+
+\subsubsection{Hessian-Based Parameter Standard Errors}
+
+At the optimum $\hat{\bm\theta}$, we compute the observed Fisher
+information matrix via the numerical Hessian of the negative
+log-likelihood using a 4-point central finite difference stencil:
+\begin{equation}
+  H_{ij} \approx
+  \frac{f(\bm\theta+\bm{e}_i+\bm{e}_j)
+      - f(\bm\theta+\bm{e}_i-\bm{e}_j)
+      - f(\bm\theta-\bm{e}_i+\bm{e}_j)
+      + f(\bm\theta-\bm{e}_i-\bm{e}_j)}{4\epsilon^2},
+\end{equation}
+where $f=-\ell$ and $\epsilon=10^{-5}$.  The asymptotic
+variance-covariance matrix is $\hat{\bm\Sigma}=\bm{H}^{-1}$, yielding
+parameter standard errors $\text{se}(\hat\theta_k)=\sqrt{\hat\Sigma_{kk}}$
+and 95\% confidence intervals
+$\hat\theta_k \pm 1.96\,\text{se}(\hat\theta_k)$.
+
+\subsubsection{Numba-Accelerated Filter}
+
+A dedicated single-path GARCH filter kernel
+(\texttt{gjr\_garch\_filter\_1d}) is provided for calibration.  Unlike
+the simulation kernel (which takes standardised innovations), the
+calibration kernel operates on \emph{observed returns}:
+\begin{equation}
+  \sigma_t^2 = \omega + (\alpha + \gamma\,\ind[z_{t-1}<0])\,r_{t-1}^2
+    + \beta\,\sigma_{t-1}^2, \qquad
+  z_t = r_t / \sigma_t.
+\end{equation}
+Both formulations are mathematically equivalent
+($r_{t-1}^2 = \sigma_{t-1}^2 z_{t-1}^2$).
+
+\subsection{Innovation MLE}\label{sec:cal-innov}
+
+The standardised residuals $\{z_t\}$ from the GARCH step are fitted to
+Hansen's skewed Student-$t$ distribution~\eqref{eq:hansen} via maximum
+likelihood over $(\nu,\lambda)$ with bounds $\nu\in(2.1,50)$ and
+$\lambda\in(-0.99,0.99)$.
+
+\subsubsection{Moment-Guided Starting Points}
+
+Four starting points are generated from sample moments:
+\begin{itemize}[nosep]
+  \item Kurtosis heuristic: $\hat\nu = 4 + 6/\max(\hat\kappa,0.5)$;
+  \item Skewness heuristic: $\hat\lambda = -\text{clip}(\hat\gamma_3/2, -0.9, 0.9)$;
+  \item Conservative start: $\nu=8$, $\lambda=0$;
+  \item Heavy-tail start: $\nu=4$, $\hat\lambda$.
+\end{itemize}
+AIC comparison against the Gaussian null determines whether the
+skewed-$t$ is warranted; if not, \texttt{InnovationConfig} is returned
+with Gaussian type.
+
+\subsection{Jump Detection}\label{sec:cal-jumps}
+
+A threshold-based approach flags observations where $|z_t|>k$
+(default $k=3$) as jumps.  Parameters are estimated as:
+\begin{equation}
+  \hat\lambda_J = n_{\text{jumps}}/T, \quad
+  \hat\mu_J = \bar{z}_{\text{jump}} \cdot \bar\sigma, \quad
+  \hat\sigma_J = s_{z,\text{jump}} \cdot \bar\sigma,
+\end{equation}
+where $\bar\sigma$ is the mean conditional volatility.  A minimum of
+3 detected jumps is required; otherwise \texttt{JumpConfig(enabled=False)}
+is returned.
+
+\subsection{Hamilton Filter Regime Calibration}\label{sec:cal-regime}
+
+We estimate a $K$-regime Gaussian switching model via the
+Hamilton~\cite{hamilton1989} filter combined with
+Expectation-Maximisation (EM).
+
+\subsubsection{E-Step: Forward Filter}
+
+The regime-conditional density at time $t$ is
+\begin{equation}
+  \eta_{tk} = \phi(r_t \mid \mu_k, \sigma_k),
+\end{equation}
+where $\phi$ is the Gaussian density.  The forward recursion computes:
+\begin{align}
+  \xi_{t|t-1,k} &= \sum_{j=0}^{K-1} \xi_{t-1|t-1,j}\;P_{jk}, \\
+  \xi_{t|t,k}   &= \frac{\xi_{t|t-1,k}\,\eta_{tk}}
+                         {\sum_{k'}\xi_{t|t-1,k'}\,\eta_{tk'}}.
+\end{align}
+
+\subsubsection{E-Step: Kim Backward Smoother}
+
+The smoothed probabilities are obtained via backward recursion:
+\begin{equation}
+  \xi_{t|T,j} = \sum_{k=0}^{K-1}
+    \frac{\xi_{t|t,j}\;P_{jk}\;\xi_{t+1|T,k}}{\xi_{t+1|t,k}}.
+\end{equation}
+
+\subsubsection{M-Step}
+
+The transition matrix and per-regime parameters are updated:
+\begin{equation}
+  \hat{P}_{jk} = \frac{\sum_{t=1}^{T-1}\xi_{t,j;t+1,k}}
+                       {\sum_{t=1}^{T-1}\xi_{t|T,j}}, \qquad
+  \hat\mu_k = \frac{\sum_t \xi_{t|T,k}\,r_t}{\sum_t \xi_{t|T,k}}, \qquad
+  \hat\sigma_k^2 = \frac{\sum_t \xi_{t|T,k}\,(r_t-\hat\mu_k)^2}
+                        {\sum_t \xi_{t|T,k}}.
+\end{equation}
+
+Convergence is declared when $|\ell^{(i+1)}-\ell^{(i)}|<10^{-6}$.
+Output regimes are sorted by volatility (regime~0 = calm).
+
+\subsection{Portfolio Calibration}\label{sec:cal-portfolio}
+
+For multi-asset calibration:
+\begin{enumerate}[nosep]
+  \item Each asset column is calibrated independently via the
+        univariate pipeline.
+  \item The correlation matrix is estimated via Ledoit-Wolf shrinkage
+        (if \texttt{entangle} is available) or sample
+        \texttt{numpy.corrcoef} with nearest-PSD projection.
+  \item The Student-$t$ copula degrees of freedom are estimated by
+        maximising the copula log-likelihood on rank-based PIT
+        residuals via \texttt{scipy.optimize.minimize\_scalar} over
+        $\nu\in[2.5, 50]$.
+\end{enumerate}
+The result is a \texttt{PortfolioConfig} ready for simulation.
+
+\subsection{Convenience API}
+
+The \texttt{Calibrator} class provides a unified interface:
+
+\begin{lstlisting}
+from synfin import Calibrator
+
+calibrator = Calibrator(returns, dt=1/252)
+result = calibrator.fit_univariate()
+
+# Round-trip: simulate with calibrated parameters
+engine = UnivariateEngine(result.config)
+sim = engine.simulate(seed=42)
+\end{lstlisting}
+
+Both \texttt{UnivariateConfig} and \texttt{PortfolioConfig} support a
+\texttt{with\_overrides()} method for quick parameter tweaks on frozen
+configs:
+
+\begin{lstlisting}
+# Override top-level or nested fields
+new_cfg = config.with_overrides(
+    n_paths=500,
+    volatility={"alpha": 0.08, "beta": 0.88},
+)
+\end{lstlisting}
+
+This uses \texttt{dataclasses.replace()} under the hood, merging
+dict-valued arguments into nested frozen sub-configs.
+
+
+% ══════════════════════════════════════════════════════════════════════════
 \section{Software Architecture}\label{sec:arch}
 % ══════════════════════════════════════════════════════════════════════════
 
@@ -502,9 +697,17 @@ synfin/
     engine.py          # UnivariateEngine
     portfolio_engine.py# PortfolioEngine
     result.py          # UnivariateResult, PortfolioResult
+  calibration/
+    __init__.py        # Calibrator, CalibrationResult
+    mean.py            # AR(p) OLS calibration
+    garch.py           # GJR-GARCH QML + Hessian CIs
+    innovation.py      # Hansen skewed-t MLE
+    jumps.py           # Threshold-based jump detection
+    regime.py          # Hamilton filter + EM
+    portfolio.py       # Correlation + copula DoF
   _numerics/
     __init__.py        # hill_estimator, acf_numba
-    garch_kernel.py    # gjr_garch_loop (Numba)
+    garch_kernel.py    # gjr_garch_loop, gjr_garch_filter_1d (Numba)
     copula_kernel.py   # gaussian_copula_sample (Numba)
     regime_kernel.py   # markov_chain_simulate (Numba)
   multivariate/
@@ -570,6 +773,7 @@ All $\mathcal{O}(T)$ recursions are implemented as Numba~\cite{lam2016numba}
 \midrule
 \texttt{gjr\_garch\_loop}        & $\mathcal{O}(T \cdot M)$ & $\mathcal{O}(T \cdot M)$ \\
 \texttt{gjr\_garch\_regime\_loop} & $\mathcal{O}(T \cdot M)$ & $\mathcal{O}(T \cdot M)$ \\
+\texttt{gjr\_garch\_filter\_1d}  & $\mathcal{O}(T)$          & $\mathcal{O}(T)$ \\
 \texttt{markov\_chain\_simulate} & $\mathcal{O}(T \cdot M)$ & $\mathcal{O}(T \cdot M)$ \\
 \texttt{gaussian\_copula\_sample} & $\mathcal{O}(N^2 \cdot S)$ & $\mathcal{O}(N \cdot S)$ \\
 \texttt{hill\_estimator}         & $\mathcal{O}(k)$          & $\mathcal{O}(1)$ \\
@@ -671,6 +875,35 @@ print(report.summary())
 print(f"Pass rate: {report.pass_rate:.0%}")
 \end{lstlisting}
 
+\subsection{Calibration from Data}
+
+\begin{lstlisting}
+from synfin import Calibrator
+
+# Fit all model parameters from historical returns
+calibrator = Calibrator(returns)
+result = calibrator.fit_univariate()
+
+# Inspect Hessian-based confidence intervals
+for param, se in result.diagnostics["garch_param_std_errors"].items():
+    fitted = getattr(result.config.volatility, param)
+    print(f"{param}: {fitted:.5f} +/- {1.96*se:.5f}")
+
+# Round-trip: simulate with calibrated config
+engine = UnivariateEngine(result.config)
+sim = engine.simulate(seed=42)
+\end{lstlisting}
+
+\subsection{Regime Calibration}
+
+\begin{lstlisting}
+from synfin.calibration import calibrate_regime
+
+regime_fit = calibrate_regime(returns, n_regimes=2)
+print(regime_fit.regime_volatilities)   # [calm_vol, stressed_vol]
+print(regime_fit.config.transition_matrix)
+\end{lstlisting}
+
 \subsection{Visualization}
 
 \begin{lstlisting}
@@ -747,6 +980,15 @@ five-level validation framework---with fully parameterised
 thresholds---offers quantitative assurance that the generated data
 reproduces the key empirical regularities documented in the financial
 econometrics literature.
+
+The calibration module closes the loop by fitting all model parameters
+from historical return data via multi-start quasi-maximum likelihood
+(GARCH), moment-guided MLE (innovations), threshold detection (jumps),
+and Hamilton filter EM (regimes).  Hessian-based parameter standard
+errors and 95\% confidence intervals quantify estimation uncertainty.
+Together, the simulate--calibrate--validate pipeline supports both
+synthetic data generation from first principles and empirical
+calibration from observed market data.
 
 
 % ── Bibliography ──────────────────────────────────────────────────────────

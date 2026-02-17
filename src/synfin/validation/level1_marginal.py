@@ -15,7 +15,7 @@ import numpy as np
 from scipy import stats as sp_stats
 
 from synfin.config import ValidationConfig
-from synfin.types import TestResult, ValidationLevel
+from synfin.types import CheckResult, ValidationLevel
 from synfin.core.result import UnivariateResult
 from synfin._numerics import acf_numba
 
@@ -29,7 +29,7 @@ class ValidationResult:
 
     name: str
     level: ValidationLevel
-    result: TestResult
+    result: CheckResult
     statistic: float
     threshold: float
     detail: str
@@ -48,7 +48,7 @@ def _median_across_paths(per_path_values: np.ndarray) -> float:
 
 def _soft_threshold(
     stat: float, base_thr: float, stderr: float, higher_is_better: bool = True,
-) -> TestResult:
+) -> CheckResult:
     """Sample-size aware soft threshold.
 
     Returns PASS if clearly on the right side of the threshold,
@@ -69,16 +69,16 @@ def _soft_threshold(
         stderr = 1e-10
     if higher_is_better:
         if stat > base_thr + 2 * stderr:
-            return TestResult.PASS
+            return CheckResult.PASS
         if stat > base_thr - 2 * stderr:
-            return TestResult.WARN
-        return TestResult.FAIL
+            return CheckResult.WARN
+        return CheckResult.FAIL
     else:
         if stat < base_thr - 2 * stderr:
-            return TestResult.PASS
+            return CheckResult.PASS
         if stat < base_thr + 2 * stderr:
-            return TestResult.WARN
-        return TestResult.FAIL
+            return CheckResult.WARN
+        return CheckResult.FAIL
 
 
 # ---------------------------------------------------------------------------
@@ -107,11 +107,11 @@ def test_fat_tails(
     median_k = _median_across_paths(kurtosis_per_path)
 
     if median_k > 3.0:
-        outcome = TestResult.PASS
+        outcome = CheckResult.PASS
     elif median_k > 1.0:
-        outcome = TestResult.WARN
+        outcome = CheckResult.WARN
     else:
-        outcome = TestResult.FAIL
+        outcome = CheckResult.FAIL
 
     return ValidationResult(
         name="fat_tails",
@@ -164,9 +164,9 @@ def test_vol_clustering(
     median_p = _median_across_paths(p_values)
 
     if median_p < significance:
-        outcome = TestResult.PASS
+        outcome = CheckResult.PASS
     else:
-        outcome = TestResult.FAIL
+        outcome = CheckResult.FAIL
 
     return ValidationResult(
         name="vol_clustering",
@@ -201,7 +201,7 @@ def test_leverage_effect(
 
     median_corr = _median_across_paths(corrs)
 
-    outcome = TestResult.PASS if median_corr < 0.0 else TestResult.FAIL
+    outcome = CheckResult.PASS if median_corr < 0.0 else CheckResult.FAIL
 
     return ValidationResult(
         name="leverage_effect",
@@ -249,11 +249,11 @@ def test_taylor_effect(
     peak_d = float(d_grid[peak_idx])
 
     if 0.5 <= peak_d <= 1.5:
-        outcome = TestResult.PASS
+        outcome = CheckResult.PASS
     elif 0.25 <= peak_d <= 2.0:
-        outcome = TestResult.WARN
+        outcome = CheckResult.WARN
     else:
-        outcome = TestResult.FAIL
+        outcome = CheckResult.FAIL
 
     return ValidationResult(
         name="taylor_effect",
@@ -310,11 +310,11 @@ def test_aggregational_gaussianity(
             violations += 1
 
     if violations == 0:
-        outcome = TestResult.PASS
+        outcome = CheckResult.PASS
     elif violations <= 1:
-        outcome = TestResult.WARN
+        outcome = CheckResult.WARN
     else:
-        outcome = TestResult.FAIL
+        outcome = CheckResult.FAIL
 
     # Report the kurtosis at the finest resolution as the statistic
     statistic = median_kurt[0] if median_kurt else 0.0
@@ -357,11 +357,11 @@ def test_skewness(
     median_s = _median_across_paths(skew_per_path)
 
     if median_s < -0.1:
-        outcome = TestResult.PASS
+        outcome = CheckResult.PASS
     elif median_s < 0.0:
-        outcome = TestResult.WARN
+        outcome = CheckResult.WARN
     else:
-        outcome = TestResult.FAIL
+        outcome = CheckResult.FAIL
 
     return ValidationResult(
         name="skewness",
@@ -400,11 +400,11 @@ def test_acf_decay(
     median_abs_acf1 = _median_across_paths(acf1_per_path)
 
     if median_abs_acf1 < 0.05:
-        outcome = TestResult.PASS
+        outcome = CheckResult.PASS
     elif median_abs_acf1 < 0.10:
-        outcome = TestResult.WARN
+        outcome = CheckResult.WARN
     else:
-        outcome = TestResult.FAIL
+        outcome = CheckResult.FAIL
 
     return ValidationResult(
         name="acf_decay",

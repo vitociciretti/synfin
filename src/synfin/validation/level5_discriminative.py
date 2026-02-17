@@ -12,7 +12,7 @@ from typing import List
 import numpy as np
 
 from synfin.config import ValidationConfig
-from synfin.types import TestResult, ValidationLevel
+from synfin.types import CheckResult, ValidationLevel
 from synfin.core.result import UnivariateResult
 from synfin.validation.level1_marginal import ValidationResult
 
@@ -43,7 +43,7 @@ def test_known_strategy(
         return ValidationResult(
             name="known_strategy",
             level=_LEVEL,
-            result=TestResult.SKIP,
+            result=CheckResult.SKIP,
             statistic=0.0,
             threshold=1.0,
             detail="Series too short for momentum test.",
@@ -68,11 +68,11 @@ def test_known_strategy(
     median_sharpe = float(np.median(sharpes))
 
     if abs(median_sharpe) < 1.0:
-        outcome = TestResult.PASS
+        outcome = CheckResult.PASS
     elif abs(median_sharpe) < 1.5:
-        outcome = TestResult.WARN
+        outcome = CheckResult.WARN
     else:
-        outcome = TestResult.FAIL
+        outcome = CheckResult.FAIL
 
     return ValidationResult(
         name="known_strategy",
@@ -111,7 +111,7 @@ def test_overfit_detection(
         return ValidationResult(
             name="overfit_detection",
             level=_LEVEL,
-            result=TestResult.SKIP,
+            result=CheckResult.SKIP,
             statistic=0.0,
             threshold=0.0,
             detail="Series too short for IS/OOS split.",
@@ -147,9 +147,9 @@ def test_overfit_detection(
 
     # OOS should be worse (degradation >= 0) or both near zero
     if degradation >= -0.1 or (abs(median_is) < 0.3 and abs(median_oos) < 0.3):
-        outcome = TestResult.PASS
+        outcome = CheckResult.PASS
     else:
-        outcome = TestResult.FAIL
+        outcome = CheckResult.FAIL
 
     return ValidationResult(
         name="overfit_detection",

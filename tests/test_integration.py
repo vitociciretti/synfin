@@ -29,7 +29,7 @@ from synfin.presets import (
     default_validation,
 )
 from synfin.validation.report import ValidationPipeline, ValidationReport
-from synfin.types import TestResult, InnovationType, VolatilityType
+from synfin.types import CheckResult, InnovationType, VolatilityType
 from synfin._numerics import hill_estimator, acf_numba
 
 

@@ -25,6 +25,9 @@ dev = [
     "mypy",
     "ruff",
 ]
+calibration = [
+    "entangle",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]

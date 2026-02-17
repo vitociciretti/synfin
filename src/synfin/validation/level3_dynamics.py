@@ -12,7 +12,7 @@ from typing import List
 import numpy as np
 
 from synfin.config import ValidationConfig
-from synfin.types import TestResult, ValidationLevel
+from synfin.types import CheckResult, ValidationLevel
 from synfin.core.result import UnivariateResult
 from synfin.validation.level1_marginal import ValidationResult
 
@@ -25,25 +25,34 @@ _LEVEL = ValidationLevel.DYNAMICS
 def test_drawdown_realism(
     result: UnivariateResult,
     significance: float = 0.05,
-    drawdown_range: tuple[float, float] = (-0.60, -0.05),
+    drawdown_range: tuple[float, float] | None = None,
 ) -> ValidationResult:
     """Check that maximum drawdowns are in a realistic range.
 
-    For typical equity simulations of several years, the median maximum
-    drawdown should be between ``drawdown_range[0]`` and
-    ``drawdown_range[1]``.
+    The expected drawdown range scales with ``sqrt(n_steps / 252)``, so
+    longer simulations have wider acceptable bounds. If ``drawdown_range``
+    is None (default), bounds are computed automatically.
 
-    PASS  if drawdown_range[0] <= median max DD <= drawdown_range[1]
+    PASS  if dd_lo <= median max DD <= dd_hi
     FAIL  otherwise
     """
     max_dd = result.max_drawdown()  # (n_paths,)
     median_dd = float(np.median(max_dd))
-    dd_lo, dd_hi = drawdown_range
+
+    if drawdown_range is None:
+        # Scale bounds with sqrt(years): base calibrated for 1yr (252 steps)
+        years = result.n_steps / 252.0
+        scale = np.sqrt(max(years, 0.25))
+        dd_lo = -0.35 * scale   # floor scales with sqrt(T)
+        dd_hi = -0.02 * scale   # ceiling scales with sqrt(T)
+        dd_lo = max(dd_lo, -0.90)  # absolute floor
+    else:
+        dd_lo, dd_hi = drawdown_range
 
     if dd_lo <= median_dd <= dd_hi:
-        outcome = TestResult.PASS
+        outcome = CheckResult.PASS
     else:
-        outcome = TestResult.FAIL
+        outcome = CheckResult.FAIL
 
     return ValidationResult(
         name="drawdown_realism",
@@ -79,7 +88,7 @@ def test_vol_of_vol(
     vov_per_path = np.nanstd(rvol, axis=0)  # (M,)
     median_vov = float(np.nanmedian(vov_per_path))
 
-    outcome = TestResult.PASS if median_vov > 0.01 else TestResult.FAIL
+    outcome = CheckResult.PASS if median_vov > 0.01 else CheckResult.FAIL
 
     return ValidationResult(
         name="vol_of_vol",
@@ -115,7 +124,7 @@ def test_regime_persistence(
         return ValidationResult(
             name="regime_persistence",
             level=_LEVEL,
-            result=TestResult.SKIP,
+            result=CheckResult.SKIP,
             statistic=0.0,
             threshold=10.0,
             detail="No regime states present; test skipped.",
@@ -136,11 +145,11 @@ def test_regime_persistence(
     mean_rl = float(np.mean(run_lengths))
 
     if mean_rl >= 10.0:
-        outcome = TestResult.PASS
+        outcome = CheckResult.PASS
     elif mean_rl >= 5.0:
-        outcome = TestResult.WARN
+        outcome = CheckResult.WARN
     else:
-        outcome = TestResult.FAIL
+        outcome = CheckResult.FAIL
 
     return ValidationResult(
         name="regime_persistence",
@@ -215,11 +224,11 @@ def test_multifractal_scaling(
     mean_sd = float(np.median(mean_sd_values))
 
     if mean_sd < -0.01:
-        outcome = TestResult.PASS
+        outcome = CheckResult.PASS
     elif mean_sd < 0.01:
-        outcome = TestResult.WARN
+        outcome = CheckResult.WARN
     else:
-        outcome = TestResult.FAIL
+        outcome = CheckResult.FAIL
 
     return ValidationResult(
         name="multifractal_scaling",
@@ -252,7 +261,7 @@ def run_level3(
     """
     if isinstance(config, (int, float)):
         sig = float(config)
-        dd_range = (-0.60, -0.05)
+        dd_range = None  # auto-scale with n_steps
         vov_window = 21
     else:
         sig = config.significance_level
