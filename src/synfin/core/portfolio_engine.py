@@ -108,30 +108,68 @@ class PortfolioEngine:
     def _simulate_factor_model(
         self, N: int, T: int, M: int, rng: np.random.Generator,
     ) -> PortfolioResult:
-        """Factor-driven simulation: r_it = beta_i' F_t + eps_it."""
+        """Factor-driven simulation: r_it = beta_i(S_t)' F_t + eps_it.
+
+        When ``regime_factor_loadings`` is set, factor loadings switch
+        with the shared Markov regime, producing time-varying
+        cross-asset correlations.
+        """
         cfg = self.config
 
         # 1. Simulate common factors (K, T, M)
         factors = self._factor_model.simulate_factors(T=T, M=M, rng=rng)
 
-        # 2. Per-asset idiosyncratic returns via UnivariateEngine
+        # 2. Generate shared regime states (if regime-dependent loadings)
+        shared_regime = None
+        shared_transition_weights = None
+        if cfg.regime_factor_loadings is not None:
+            # Need regime states — use first asset's regime config or build one
+            regime_cfg = cfg.asset_configs[0].regime
+            if regime_cfg.enabled:
+                regime_comp = create_regime(regime_cfg)
+            else:
+                # Build a default 2-regime config from the loadings tuple length
+                from synfin.config import RegimeConfig
+                n_regimes = len(cfg.regime_factor_loadings)
+                regime_cfg = RegimeConfig(enabled=True, n_regimes=n_regimes)
+                regime_comp = create_regime(regime_cfg)
+            shared_regime, shared_transition_weights = regime_comp.simulate_states(T, M, rng)
+
+        # 3. Per-asset idiosyncratic returns via UnivariateEngine
         idio_results = []
         for i in range(N):
-            sub_seed = int(rng.integers(0, 2**63))
-            idio_results.append(self._engines[i].simulate(seed=sub_seed))
+            sub_rng = np.random.default_rng(int(rng.integers(0, 2**63)))
+            if shared_regime is not None:
+                # Generate innovations internally, use shared regime states
+                eps_i = self._engines[i]._innovation.sample(T, M, sub_rng)
+                result_i = self._engines[i].simulate_with_innovations(
+                    eps_i, sub_rng, shared_regime, shared_transition_weights,
+                )
+            else:
+                result_i = self._engines[i].simulate(seed=int(sub_rng.integers(0, 2**63)))
+            idio_results.append(result_i)
 
         idio_noise = np.stack(
             [r.returns for r in idio_results], axis=0,
         )  # (N, T, M)
 
-        # 3. Compose: r = beta * F + eps
-        panel = FactorModel.compose_returns(
-            factors=factors,
-            idio_noise=idio_noise,
-            loadings=cfg.factor_loadings,
-        )  # (N, T, M)
+        # 4. Compose: r = beta(S_t) * F + eps
+        if cfg.regime_factor_loadings is not None:
+            panel = FactorModel.compose_returns_regime(
+                factors=factors,
+                idio_noise=idio_noise,
+                regime_loadings=cfg.regime_factor_loadings,
+                regime_states=shared_regime,
+                transition_weights=shared_transition_weights,
+            )
+        else:
+            panel = FactorModel.compose_returns(
+                factors=factors,
+                idio_noise=idio_noise,
+                loadings=cfg.factor_loadings,
+            )  # (N, T, M)
 
-        # 4. Build per-asset UnivariateResult wrappers
+        # 5. Build per-asset UnivariateResult wrappers
         asset_results = []
         for i in range(N):
             returns_i = panel[i]  # (T, M)
@@ -155,5 +193,5 @@ class PortfolioEngine:
             asset_results=tuple(asset_results),
             returns_panel=panel,
             correlation_matrix=R,
-            regime_states=None,
+            regime_states=shared_regime,
         )

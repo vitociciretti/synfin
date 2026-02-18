@@ -331,6 +331,142 @@ class TestPortfolioEngine:
         assert len(result.asset_results) == n_assets
         assert np.all(np.isfinite(result.returns_panel))
 
+    def test_regime_factor_model_shape(self):
+        """Regime-dependent factor loadings should produce valid output."""
+        from synfin.config import FactorModelConfig
+
+        n_assets = 5
+        n_steps = 504
+        n_paths = 10
+        n_factors = 2
+
+        names = tuple(f"A{i}" for i in range(n_assets))
+        configs = tuple(
+            UnivariateConfig(
+                innovation=InnovationConfig(enabled=False),
+                volatility=VolatilityConfig(enabled=False, sigma_constant=0.01),
+                mean=MeanConfig(enabled=False, c=0.0),
+                regime=RegimeConfig(enabled=False),
+                jump=JumpConfig(enabled=False),
+                n_steps=n_steps,
+                n_paths=n_paths,
+            )
+            for _ in range(n_assets)
+        )
+        rng = np.random.default_rng(42)
+        loadings_calm = rng.standard_normal((n_assets, n_factors)) * 0.3
+        loadings_stress = rng.standard_normal((n_assets, n_factors)) * 1.5
+
+        pcfg = PortfolioConfig(
+            asset_names=names,
+            asset_configs=configs,
+            correlation_matrix=np.eye(n_assets),
+            copula=CopulaConfig(enabled=True, copula_type=CopulaType.GAUSSIAN),
+            correlation_shock=CorrelationShockConfig(enabled=False),
+            factor_model=FactorModelConfig(enabled=True, n_factors=n_factors),
+            factor_loadings=loadings_calm,
+            regime_factor_loadings=(loadings_calm, loadings_stress),
+            n_steps=n_steps,
+            n_paths=n_paths,
+            seed=42,
+        )
+        engine = PortfolioEngine(pcfg)
+        result = engine.simulate()
+
+        assert result.returns_panel.shape == (n_assets, n_steps, n_paths)
+        assert result.regime_states is not None
+        assert result.regime_states.shape == (n_steps, n_paths)
+        assert np.all(np.isfinite(result.returns_panel))
+
+    def test_regime_factor_model_correlation_shift(self):
+        """Correlations should genuinely differ between regimes."""
+        from synfin.config import FactorModelConfig
+
+        n_assets = 10
+        n_steps = 5040  # long for stable correlation estimates
+        n_paths = 1
+        n_factors = 2
+
+        names = tuple(f"A{i}" for i in range(n_assets))
+        # No GARCH, no jumps — pure factor model for clean test
+        configs = tuple(
+            UnivariateConfig(
+                innovation=InnovationConfig(enabled=False),
+                volatility=VolatilityConfig(enabled=False, sigma_constant=0.01),
+                mean=MeanConfig(enabled=False, c=0.0),
+                regime=RegimeConfig(enabled=False),
+                jump=JumpConfig(enabled=False),
+                n_steps=n_steps,
+                n_paths=n_paths,
+            )
+            for _ in range(n_assets)
+        )
+        # Calm: weak diverse loadings → low cross-correlation
+        rng_t = np.random.default_rng(123)
+        loadings_calm = rng_t.standard_normal((n_assets, n_factors)) * 0.1
+
+        # Stress: strong uniform loadings → high cross-correlation
+        loadings_stress = np.ones((n_assets, n_factors)) * 1.5
+
+        # Transition matrix: ~50% time in each regime
+        P = np.array([[0.98, 0.02], [0.02, 0.98]])
+
+        pcfg = PortfolioConfig(
+            asset_names=names,
+            asset_configs=tuple(
+                UnivariateConfig(
+                    innovation=InnovationConfig(enabled=False),
+                    volatility=VolatilityConfig(enabled=False, sigma_constant=0.01),
+                    mean=MeanConfig(enabled=False, c=0.0),
+                    regime=RegimeConfig(
+                        enabled=True, n_regimes=2,
+                        transition_matrix=P,
+                        regime_volatility=(
+                            VolatilityConfig(enabled=False, sigma_constant=0.01),
+                            VolatilityConfig(enabled=False, sigma_constant=0.01),
+                        ),
+                    ),
+                    jump=JumpConfig(enabled=False),
+                    n_steps=n_steps,
+                    n_paths=n_paths,
+                )
+                for _ in range(n_assets)
+            ),
+            correlation_matrix=np.eye(n_assets),
+            copula=CopulaConfig(enabled=True, copula_type=CopulaType.GAUSSIAN),
+            correlation_shock=CorrelationShockConfig(enabled=False),
+            factor_model=FactorModelConfig(enabled=True, n_factors=n_factors),
+            factor_loadings=loadings_calm,
+            regime_factor_loadings=(loadings_calm, loadings_stress),
+            n_steps=n_steps,
+            n_paths=n_paths,
+            seed=42,
+        )
+        engine = PortfolioEngine(pcfg)
+        result = engine.simulate()
+
+        panel = result.returns_panel[:, :, 0]  # (N, T)
+        states = result.regime_states[:, 0]     # (T,)
+
+        # Compute correlation in each regime
+        calm_mask = states == 0
+        stress_mask = states == 1
+
+        if calm_mask.sum() > 50 and stress_mask.sum() > 50:
+            R_calm = np.corrcoef(panel[:, calm_mask])
+            R_stress = np.corrcoef(panel[:, stress_mask])
+
+            # Off-diagonal mean correlations
+            mask = ~np.eye(n_assets, dtype=bool)
+            mean_corr_calm = R_calm[mask].mean()
+            mean_corr_stress = R_stress[mask].mean()
+
+            # Stress correlations should be substantially higher
+            assert mean_corr_stress > mean_corr_calm + 0.1, (
+                f"Stress correlation ({mean_corr_stress:.3f}) should be "
+                f"substantially higher than calm ({mean_corr_calm:.3f})"
+            )
+
 
 # ===========================================================================
 # Correlation matrix sanitization tests

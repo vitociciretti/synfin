@@ -329,6 +329,9 @@ class PortfolioConfig:
     factor_loadings: Optional[np.ndarray] = field(
         default=None, repr=False, hash=False, compare=False
     )
+    regime_factor_loadings: Optional[tuple[np.ndarray, ...]] = field(
+        default=None, repr=False, hash=False, compare=False
+    )
 
     n_steps: int = 252 * 10
     n_paths: int = 1000
