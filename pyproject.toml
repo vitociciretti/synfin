@@ -5,11 +5,25 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "synfin"
 version = "0.1.0"
-description = "Financial Time-Series Simulator"
+description = "Synthetic financial time-series simulator with GARCH, regime switching, copulas, and calibration"
 requires-python = ">=3.10"
-license = {text = "MIT"}
+license = "MIT"
+readme = "README.md"
 authors = [{name = "Vito Ciciretti"}]
-
+keywords = ["finance", "simulation", "monte-carlo", "garch", "regime-switching", "copula", "synthetic-data"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Office/Business :: Financial",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Typing :: Typed",
+]
 dependencies = [
     "numpy>=1.24,<2.1",
     "numba>=0.59",
@@ -25,12 +39,19 @@ dev = [
     "mypy",
     "ruff",
 ]
-calibration = [
-    "entangle",
-]
+
+[project.urls]
+Homepage = "https://github.com/vitociciretti/synfin"
+Documentation = "https://github.com/vitociciretti/synfin#readme"
+Repository = "https://github.com/vitociciretti/synfin"
+Issues = "https://github.com/vitociciretti/synfin/issues"
+Changelog = "https://github.com/vitociciretti/synfin/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+synfin = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -44,4 +65,3 @@ warn_return_any = true
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-

@@ -76,7 +76,6 @@ def calibrate_innovation(
     InnovationConfig
     """
     z = np.asarray(standardized_residuals, dtype=np.float64).ravel()
-    T = len(z)
 
     # Gaussian baseline log-likelihood
     ll_gauss = float(np.sum(stats.norm.logpdf(z)))

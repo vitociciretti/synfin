@@ -146,7 +146,6 @@ def test_tail_dependence(
     FAIL  otherwise
     """
     N = portfolio_result.n_assets
-    T = portfolio_result.n_steps
     M = portfolio_result.n_paths
     n_sample_paths = min(M, 10)
 

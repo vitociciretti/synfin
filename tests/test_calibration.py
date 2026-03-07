@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from synfin import UnivariateEngine, PortfolioEngine
-from synfin.config import InnovationConfig, PortfolioConfig, UnivariateConfig, VolatilityConfig
+from synfin.config import InnovationConfig, PortfolioConfig, VolatilityConfig
 from synfin.presets import equity_calm, equity_crisis, multi_asset, regime_switching
 from synfin.types import InnovationType
 from synfin.components.innovations import SkewedTInnovation

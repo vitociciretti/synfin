@@ -6,7 +6,7 @@ from scipy import stats
 
 from synfin.multivariate.correlation import CorrelationMatrix
 from synfin.multivariate.shock import CorrelationShock
-from synfin.multivariate.copula import GaussianCopula, StudentTCopula, create_copula
+from synfin.multivariate.copula import GaussianCopula, StudentTCopula
 from synfin.core.portfolio_engine import PortfolioEngine
 from synfin.config import (
     CopulaConfig,
@@ -388,19 +388,6 @@ class TestPortfolioEngine:
         n_factors = 2
 
         names = tuple(f"A{i}" for i in range(n_assets))
-        # No GARCH, no jumps — pure factor model for clean test
-        configs = tuple(
-            UnivariateConfig(
-                innovation=InnovationConfig(enabled=False),
-                volatility=VolatilityConfig(enabled=False, sigma_constant=0.01),
-                mean=MeanConfig(enabled=False, c=0.0),
-                regime=RegimeConfig(enabled=False),
-                jump=JumpConfig(enabled=False),
-                n_steps=n_steps,
-                n_paths=n_paths,
-            )
-            for _ in range(n_assets)
-        )
         # Calm: weak diverse loadings → low cross-correlation
         rng_t = np.random.default_rng(123)
         loadings_calm = rng_t.standard_normal((n_assets, n_factors)) * 0.1

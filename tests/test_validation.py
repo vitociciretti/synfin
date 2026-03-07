@@ -1,20 +1,14 @@
 """Tests for the SynFin validation framework: Level 1, Level 3, and the pipeline."""
 
-import numpy as np
 import pandas as pd
 import pytest
 
-from synfin import UnivariateEngine, UnivariateConfig
+from synfin import UnivariateEngine
 from synfin.config import (
-    InnovationConfig,
-    VolatilityConfig,
-    MeanConfig,
-    RegimeConfig,
-    JumpConfig,
     ValidationConfig,
 )
 from synfin.presets import gaussian_baseline, equity_calm, multi_asset
-from synfin.types import InnovationType, VolatilityType, CheckResult
+from synfin.types import CheckResult
 from synfin.validation.level1_marginal import (
     ValidationResult,
     test_fat_tails as _test_fat_tails,

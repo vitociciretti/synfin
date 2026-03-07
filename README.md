@@ -1,5 +1,10 @@
 # SynFin
 
+[![Tests](https://github.com/vitociciretti/synfin/actions/workflows/tests.yml/badge.svg)](https://github.com/vitociciretti/synfin/actions/workflows/tests.yml)
+[![PyPI version](https://img.shields.io/pypi/v/synfin.svg)](https://pypi.org/project/synfin/)
+[![Python](https://img.shields.io/pypi/pyversions/synfin.svg)](https://pypi.org/project/synfin/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
 A modular Monte Carlo simulator for generating realistic synthetic financial time series with fine-grained control over stylized facts.
 
 ## Features

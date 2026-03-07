@@ -202,4 +202,8 @@ __all__ = [
     "calibrate_portfolio",
     "estimate_correlation",
     "estimate_copula_dof",
+    "InnovationConfig",
+    "JumpConfig",
+    "MeanConfig",
+    "VolatilityConfig",
 ]

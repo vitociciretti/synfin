@@ -7,7 +7,6 @@ from synfin import (
     UnivariateEngine,
     UnivariateConfig,
     UnivariateResult,
-    PortfolioConfig,
     PortfolioResult,
 )
 from synfin.config import (
@@ -26,10 +25,8 @@ from synfin.presets import (
     regime_switching,
     multi_asset,
     stressed_portfolio,
-    default_validation,
 )
 from synfin.validation.report import ValidationPipeline, ValidationReport
-from synfin.types import CheckResult, InnovationType, VolatilityType
 from synfin._numerics import hill_estimator, acf_numba
 
 

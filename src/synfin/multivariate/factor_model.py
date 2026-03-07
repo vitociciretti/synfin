@@ -1,7 +1,7 @@
 from __future__ import annotations
 import numpy as np
 from synfin.config import FactorModelConfig
-from synfin.types import Float2D, Float3D
+from synfin.types import Float3D
 
 class FactorModel:
     def __init__(self, config: FactorModelConfig) -> None:

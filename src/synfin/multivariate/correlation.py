@@ -100,7 +100,6 @@ class CorrelationMatrix:
         ndarray, shape (N, N)
             Nearest PSD correlation matrix.
         """
-        N = R.shape[0]
         Y = R.copy()
         delta_S = np.zeros_like(R)
 

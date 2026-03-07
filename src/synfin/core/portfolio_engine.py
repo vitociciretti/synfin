@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import numpy as np
-from scipy import stats
 from synfin.config import PortfolioConfig
 from synfin.core.result import UnivariateResult, PortfolioResult
 from synfin.core.engine import UnivariateEngine
@@ -12,7 +11,6 @@ from synfin.multivariate.common_jumps import CommonJumpGenerator
 from synfin.multivariate.factor_model import FactorModel
 from synfin.components.innovations import create_innovation
 from synfin.components.regimes import create_regime
-from synfin.types import Float3D
 
 
 class PortfolioEngine:

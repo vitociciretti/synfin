@@ -96,7 +96,7 @@ class TestInnovations:
             lam=-0.08,
         )
         innov = SkewedTInnovation(cfg)
-        x = innov.sample(200, 1, rng)
+        innov.sample(200, 1, rng)
         # CDF via sorting rank (empirical), but test ppf on known uniforms
         u = rng.random((200, 1))
         u = np.clip(u, 0.001, 0.999)

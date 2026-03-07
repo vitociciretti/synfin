@@ -181,12 +181,6 @@ class UnivariateEngine:
 
         # Build per-regime components
         K = cfg.regime.n_regimes
-        regime_vols = [
-            create_volatility(cfg.regime.regime_volatility[k])
-            if k < len(cfg.regime.regime_volatility)
-            else self._volatility
-            for k in range(K)
-        ]
         regime_means = [
             create_mean(cfg.regime.regime_mean[k])
             if k < len(cfg.regime.regime_mean)
