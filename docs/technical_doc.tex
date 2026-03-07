@@ -632,8 +632,7 @@ For multi-asset calibration:
 \begin{enumerate}[nosep]
   \item Each asset column is calibrated independently via the
         univariate pipeline.
-  \item The correlation matrix is estimated via Ledoit-Wolf shrinkage
-        (if \texttt{entangle} is available) or sample
+  \item The correlation matrix is estimated via sample
         \texttt{numpy.corrcoef} with nearest-PSD projection.
   \item The Student-$t$ copula degrees of freedom are estimated by
         maximising the copula log-likelihood on rank-based PIT
@@ -805,8 +804,7 @@ independent.
 \subsection{Installation}
 
 \begin{lstlisting}[language=bash,numbers=none]
-cd financial_ts_simulator
-pip install -e .
+pip install synfin
 \end{lstlisting}
 
 \subsection{Quickstart}
